@@ -15,6 +15,8 @@ tools/book, tools/pdf   the HTML book into site/, then with Chrome the PDF (A4, 
                         (two volumes, 7 × 10 in, black and white, tools/kdp.css; fails above 828 pages),
                         and each volume's cover: back, spine and front, the spine from the page count
 book/en/cover.json      the covers' texts per volume: title, back, points, next (tools/cover.css)
+tools/epub              the ebook: packs site/<lang>/epub/ (tools/src/Epub.php, tools/epub.css) into
+                        php-0-to-hero.epub with its cover, and checks it with epubcheck (CI: 5.4.0)
 book/en/NN-slug.md      one chapter = one file (later book/de/, book/ar/)
 code/NN-slug/           the chapter's examples: example.php + example.out (expected output)
 exercises/NN-slug/      starter files + tests (tests fail on the starter)

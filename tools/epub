@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Packs the ebook that `composer book` wrote unzipped into site/<lang>/epub/ (tools/src/Epub.php):
+#   site/<lang>/cover-ebook.html → epub/OEBPS/cover.png (1600 × 2560 px, with Chrome)
+#                                → site/<lang>/php-0-to-hero-ebook-cover.jpg, for KDP's upload (with ffmpeg, if present)
+#   site/<lang>/epub/            → site/<lang>/php-0-to-hero.epub
+# Then it checks the EPUB with epubcheck (EPUBCHECK=/path/to/epubcheck.jar, or `epubcheck` on the PATH);
+# in CI the check must run. Set CHROME=/path/to/chrome if it is not found.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+chrome="${CHROME:-$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)}"
+if [ -z "$chrome" ]; then echo "No Chrome found. Set CHROME=/path/to/chrome." >&2; exit 1; fi
+if [ -n "${EPUBCHECK:-}" ]; then check=(java -jar "$EPUBCHECK"); elif command -v epubcheck >/dev/null; then check=(epubcheck); else check=(); fi
+if [ "${CI:-}" = true ] && [ ${#check[@]} -eq 0 ]; then echo "No epubcheck: set EPUBCHECK=/path/to/epubcheck.jar." >&2; exit 1; fi
+status=0
+for dir in site/*/epub; do
+  [ -d "$dir" ] || { echo "No ebook built yet: run composer book first." >&2; exit 1; }
+  lang="$(dirname "$dir")"
+  png="$dir/OEBPS/cover.png"
+  rm -f "$png"
+  "$chrome" --headless --disable-gpu --hide-scrollbars --window-size=1600,2560 --virtual-time-budget=3000 \
+    --screenshot="$(realpath "$dir/OEBPS")/cover.png" "$(realpath "$lang/cover-ebook.html")" 2>/dev/null || true
+  [ -s "$png" ] || { echo "Chrome made no cover from $lang/cover-ebook.html" >&2; exit 1; }
+  if command -v ffmpeg >/dev/null; then
+    ffmpeg -loglevel error -y -i "$png" -q:v 2 "$lang/php-0-to-hero-ebook-cover.jpg"
+  fi
+  epub="$(realpath "$lang")/php-0-to-hero.epub"
+  rm -f "$epub"
+  # the mimetype first and uncompressed, as EPUB requires; no extra file attributes (-X), no folder entries (-D)
+  (cd "$dir" && zip -X0q "$epub" mimetype && zip -Xr9Dq "$epub" META-INF OEBPS)
+  echo "$lang/php-0-to-hero.epub ($(du -k "$epub" | cut -f1) KB)"
+  if [ ${#check[@]} -gt 0 ]; then
+    "${check[@]}" --quiet "$epub" || status=1
+  else
+    echo "  not checked: no epubcheck (EPUBCHECK=/path/to/epubcheck.jar)"
+  fi
+done
+exit $status

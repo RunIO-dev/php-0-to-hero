@@ -4,12 +4,14 @@
 declare(strict_types=1);
 
 // Builds the book into site/: one HTML page per chapter, a contents page, book.html with
-// every chapter for printing, book-kdp-N.html (the paperback's volumes) with cover-kdp-N.html, and book-extended.html
+// every chapter for printing, book-kdp-N.html (the paperback's volumes) with cover-kdp-N.html, epub/ (the ebook,
+// unzipped) with cover-ebook.html, and book-extended.html
 // (the extended edition: every file and every answer in full). It fails when a listing of the
 // book is longer than Book::MAX_LINES.
 //   composer book    the HTML; then tools/pdf prints book.html to a PDF with Chrome
 
 use Tools\Book;
+use Tools\Epub;
 use Tools\Run;
 
 require __DIR__ . '/bootstrap.php';
@@ -45,6 +47,7 @@ foreach (glob($root . '/book/*', GLOB_ONLYDIR) ?: [] as $dir) {
     $all = '';
     $extended = '';
     $articles = []; // chapter number → its <article>, for the paperback's volumes
+    $ebook = []; // the ebook's chapters: number, title, slug, HTML
     $shown = []; // the short edition: the files each chapter showed, so a later chapter shows its changes only
     foreach (glob($dir . '/*.md') ?: [] as $file) {
         $source = (string) file_get_contents($file);
@@ -61,6 +64,7 @@ foreach (glob($root . '/book/*', GLOB_ONLYDIR) ?: [] as $dir) {
         $chapters[] = [(int) basename($file), $title];
         $contents[] = sprintf('<li><a href="%s">%s</a></li>', $page, htmlspecialchars($heading, ENT_QUOTES));
         $articles[(int) basename($file)] = "<article class=\"chapter\">\n$html</article>\n";
+        $ebook[] = [(int) basename($file), $title, basename($file, '.md'), $html];
         $all .= $articles[(int) basename($file)];
     }
     file_put_contents("$out/index.html", Book::page(Book::TITLE, '<h1>' . Book::TITLE . "</h1>\n<ol>\n" . implode("\n", $contents) . "\n</ol>", $lang));
@@ -81,6 +85,15 @@ foreach (glob($root . '/book/*', GLOB_ONLYDIR) ?: [] as $dir) {
         if (isset($covers[(string) $volume])) {
             file_put_contents("$out/cover-kdp-$volume.html", Book::cover($lang, '8.6', $volume, $first, $last, $author, $covers[(string) $volume]));
         }
+    }
+    // the ebook: the short edition, unzipped in epub/; tools/epub adds the cover image and zips it
+    if ($ebook !== []) {
+        $name = htmlspecialchars($author['name'], ENT_QUOTES);
+        $titlePage = '<section class="title-page"><h1>' . Book::TITLE . '</h1><p class="sub">' . Book::word('subtitle', $lang) . '</p>'
+            . '<p class="by">' . Book::word('by', $lang) . " $name</p></section>"
+            . '<section class="imprint">' . Book::imprint($lang, '8.6', $author, $date) . '</section>';
+        Epub::write("$out/epub", $lang, Book::TITLE, $author, $date, $titlePage, $ebook, (string) file_get_contents($root . '/tools/epub.css'));
+        file_put_contents("$out/cover-ebook.html", Book::ebookCover($lang, '8.6', $author));
     }
     $built[] = "$lang: " . count($chapters) . ' chapter(s)';
 }

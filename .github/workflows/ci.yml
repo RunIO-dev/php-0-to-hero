@@ -72,3 +72,9 @@ jobs:
       - run: docker compose run --rm php composer book
       - run: sudo apt-get update -q && sudo apt-get install -y -q poppler-utils # pdfinfo, for the KDP page limit
       - run: tools/pdf # Chrome is preinstalled on GitHub's Ubuntu runners
+      - name: epubcheck 5.4.0, the W3C's EPUB validator (Java is preinstalled)
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/epubcheck.zip" https://github.com/w3c/epubcheck/releases/download/v5.4.0/epubcheck-5.4.0.zip
+          echo "33350c61038e71dfb3d45a76aed04bf5481e6d5500cb780f6e98db8bbd15a28c  $RUNNER_TEMP/epubcheck.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/epubcheck.zip" -d "$RUNNER_TEMP"
+      - run: EPUBCHECK="$RUNNER_TEMP/epubcheck-5.4.0/epubcheck.jar" tools/epub

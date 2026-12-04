@@ -585,15 +585,7 @@ final class Book
             $items .= sprintf('<li><span class="toc-num">%02d</span><span class="toc-title">%s</span></li>', $number, htmlspecialchars($title, ENT_QUOTES));
         }
 
-        $imprint = sprintf(
-            self::word('imprint', $lang),
-            substr($date, 0, 4),
-            $name,
-            $home,
-            self::word('edition', $lang),
-            htmlspecialchars($version, ENT_QUOTES),
-            $site . ' · ' . htmlspecialchars($date, ENT_QUOTES),
-        );
+        $imprint = self::imprint($lang, $version, $author, $date);
 
         return '<section class="cover"><div class="cover-code">&lt;?php</div><h1>PHP<br>0 to Hero</h1>'
             . '<p class="cover-sub">' . self::word('subtitle', $lang) . '</p>'
@@ -656,6 +648,61 @@ final class Book
             </html>
 
             HTML;
+    }
+
+    /**
+     * The ebook's cover: the paperback's front alone, 7 × 11.2 in, which tools/epub shoots at 1600 × 2560 px.
+     *
+     * @param array{name: string, homepage: string} $author from composer.json "authors"
+     */
+    public static function ebookCover(string $lang, string $version, array $author): string
+    {
+        $e = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES);
+        $dir = $lang === 'ar' ? 'rtl' : 'ltr';
+        $meta = $e(self::word('edition', $lang) . ' · PHP ' . $version);
+
+        return <<<HTML
+            <!doctype html>
+            <html lang="$lang" dir="$dir">
+            <head>
+            <meta charset="utf-8">
+            <title>PHP 0 to Hero · ebook cover</title>
+            <link rel="stylesheet" href="../cover.css">
+            </head>
+            <body class="ebook">
+            <div class="wrap">
+            <section class="front">
+            <div class="cover-code">&lt;?php</div>
+            <h1>PHP<br>0 to Hero</h1>
+            <p class="cover-sub">{$e(self::word('subtitle', $lang))}</p>
+            <p class="cover-meta">$meta</p>
+            <p class="cover-author"><span>{$e(self::word('by', $lang))}</span> {$e($author['name'])}</p>
+            </section>
+            </div>
+            </body>
+            </html>
+
+            HTML;
+    }
+
+    /**
+     * The imprint: edition, copyright, the licence and how to credit the book.
+     *
+     * @param array{name: string, homepage: string} $author from composer.json "authors"
+     */
+    public static function imprint(string $lang, string $version, array $author, string $date): string
+    {
+        $home = htmlspecialchars($author['homepage'], ENT_QUOTES);
+
+        return sprintf(
+            self::word('imprint', $lang),
+            substr($date, 0, 4),
+            htmlspecialchars($author['name'], ENT_QUOTES),
+            $home,
+            self::word('edition', $lang),
+            htmlspecialchars($version, ENT_QUOTES),
+            (string) preg_replace('~^https?://~', '', $home) . ' · ' . htmlspecialchars($date, ENT_QUOTES),
+        );
     }
 
     /** @param list<string> $css stylesheets, relative to the page */
