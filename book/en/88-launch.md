@@ -143,7 +143,7 @@ HTTP/1.1 503 Service Unavailable
 {"status": "failing", "checks": {"database": "ok", "worker": "failing", "backup": "ok"}}
 ```
 
-Point any monitor at `https://your-shelf/api/health`: an uptime service, or `curl -fsS` in a cron job on another computer, which mails you its output when it fails. The monitor must run elsewhere: a server that is down can't report that it is down.
+Point any monitor at `https://your-shelf.example/api/health`: an uptime service, or `curl -fsS` in a cron job on another computer, which mails you its output when it fails. The monitor must run elsewhere: a server that is down can't report that it is down.
 
 ### Error pages
 
